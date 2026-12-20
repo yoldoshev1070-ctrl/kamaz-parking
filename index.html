@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Yuk Mashinasi Pro - Mobile</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        body {
+            margin: 0;
+            background-color: #1e272e;
+            color: white;
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #top-bar {
+            width: 100%;
+            padding: 8px 15px;
+            background: #2f3640;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 15px;
+        }
+        canvas {
+            background-color: #353b48;
+            border: 2px solid #7f8fa6;
+            max-width: 98vw;
+            max-height: 62vh;
+            border-radius: 6px;
+        }
+        #controls {
+            width: 100%;
+            padding: 10px 20px 20px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .btn-group {
+            display: flex;
+            gap: 15px;
+        }
+        .ctrl-btn {
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            color: white;
+            font-size: 22px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+            cursor: pointer;
+        }
+        .ctrl-btn:active, .ctrl-btn.active {
+            background: rgba(46, 204, 113, 0.5);
+            transform: scale(0.95);
+        }
+        .pedal {
+            width: 62px;
+            height: 85px;
+            border-radius: 12px;
+            font-size: 14px;
+        }
+        .pedal.gas { border-color: #2ecc71; }
+        .pedal.rev { border-color: #e74c3c; }
+    </style>
+</head>
+<body>
+
+    <div id="top-bar">
+        <div>Bosqich: <b id="level">1</b></div>
+        <div id="status">Yashil hududga parkovka qiling</div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="450"></canvas>
+
+    <div id="controls">
+        <div class="btn-group">
+            <div class="ctrl-btn" id="btn-left">◀</div>
+            <div class="ctrl-btn" id="btn-right">▶</div>
+        </div>
+        <div class="btn-group">
+            <div class="ctrl-btn pedal rev" id="btn-down">ORQA</div>
+            <div class="ctrl-btn pedal gas" id="btn-up">GAZ</div>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const statusEl = document.getElementById('status');
+    const levelEl = document.getElementById('level');
+
+    let level = 1;
+    let parkTimer = 0;
+
+    const truck = {
+        x: 100, y: 225, width: 70, height: 32,
+        angle: 0, speed: 0, maxSpeed: 4, reverseSpeed: -2,
+        acceleration: 0.1, friction: 0.04, turnSpeed: 0.045
+    };
+
+    const levels = [
+        {
+            start: { x: 100, y: 225, angle: 0 },
+            target: { x: 650, y: 200, width: 95, height: 52 },
+            obstacles: [
+                { x: 340, y: 80, width: 40, height: 210 },
+                { x: 500, y: 220, width: 40, height: 230 }
+            ]
+        },
+        {
+            start: { x: 90, y: 70, angle: 0 },
+            target: { x: 650, y: 340, width: 95, height: 52 },
+            obstacles: [
+                { x: 250, y: 0, width: 40, height: 280 },
+                { x: 450, y: 170, width: 40, height: 280 },
+                { x: 600, y: 250, width: 150, height: 30 }
+            ]
+        },
+        {
+            start: { x: 80, y: 380, angle: -Math.PI / 2 },
+            target: { x: 670, y: 50, width: 95, height: 52 },
+            obstacles: [
+                { x: 200, y: 140, width: 40, height: 310 },
+                { x: 380, y: 0, width: 40, height: 290 },
+                { x: 550, y: 160, width: 40, height: 290 }
+            ]
+        }
+    ];
+
+    let currentLevel = levels[0];
+    const input = { up: false, down: false, left: false, right: false };
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') input.up = true;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown') input.down = true;
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
+    });
+    window.addEventListener('keyup', (e) => {
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') input.up = false;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown') input.down = false;
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
+    });
+
+    function bindTouch(id, key) {
+        const el = document.getElementById(id);
+        const start = (e) => { e.preventDefault(); input[key] = true; el.classList.add('active'); };
+        const end = (e) => { e.preventDefault(); input[key] = false; el.classList.remove('active'); };
+        el.addEventListener('touchstart', start);
+        el.addEventListener('touchend', end);
+        el.addEventListener('mousedown', start);
+        el.addEventListener('mouseup', end);
+        el.addEventListener('mouseleave', end);
+    }
+
+    bindTouch('btn-up', 'up');
+    bindTouch('btn-down', 'down');
+    bindTouch('btn-left', 'left');
+    bindTouch('btn-right', 'right');
+
+    function loadLevel(lvlIndex) {
+        if (lvlIndex >= levels.length) {
+            statusEl.innerHTML = "<span style='color:#2ecc71; font-weight:bold;'>G'alaba! Barcha bosqichlar tugadi!</span>";
+            truck.speed = 0;
+            return;
+        }
+        currentLevel = levels[lvlIndex];
+        truck.x = currentLevel.start.x;
+        truck.y = currentLevel.start.y;
+        truck.angle = currentLevel.start.angle;
+        truck.speed = 0;
+        parkTimer = 0;
+        levelEl.innerText = lvlIndex + 1;
+        statusEl.innerText = "Yashil hududga to'xtang";
+    }
+
+    function update() {
+        if (input.up) truck.speed += truck.acceleration;
+        else if (input.down) truck.speed -= truck.acceleration;
+        else {
+            if (truck.speed > 0) truck.speed = Math.max(0, truck.speed - truck.friction);
+            if (truck.speed < 0) truck.speed = Math.min(0, truck.speed + truck.friction);
+        }
+
+        truck.speed = Math.max(truck.reverseSpeed, Math.min(truck.maxSpeed, truck.speed));
+
+        if (Math.abs(truck.speed) > 0.1) {
+            const dir = truck.speed > 0 ? 1 : -1;
+            if (input.left) truck.angle -= truck.turnSpeed * dir;
+            if (input.right) truck.angle += truck.turnSpeed * dir;
+        }
+
+        truck.x += Math.cos(truck.angle) * truck.speed;
+        truck.y += Math.sin(truck.angle) * truck.speed;
+
+        if (truck.x < 20 || truck.x > canvas.width - 20 || truck.y < 20 || truck.y > canvas.height - 20) {
+            resetCrash("Chegaradan chiqdingiz!");
+        }
+
+        for (let obs of currentLevel.obstacles) {
+            if (truck.x + 20 > obs.x && truck.x - 20 < obs.x + obs.width &&
+                truck.y + 15 > obs.y && truck.y - 15 < obs.y + obs.height) {
+                resetCrash("To'siqqa urildingiz!");
+            }
+        }
+
+        const t = currentLevel.target;
+        if (truck.x > t.x && truck.x < t.x + t.width &&
+            truck.y > t.y && truck.y < t.y + t.height) {
+            if (Math.abs(truck.speed) < 0.1) {
+                parkTimer++;
+                statusEl.innerHTML = `<span style='color:#f1c40f'>Kutib turing: ${Math.ceil((120 - parkTimer)/60)}s</span>`;
+                if (parkTimer >= 120) {
+                    level++;
+                    loadLevel(level - 1);
+                }
+            } else {
+                parkTimer = 0;
+                statusEl.innerText = "To'liq to'xtating!";
+            }
+        } else {
+            parkTimer = 0;
+        }
+    }
+
+    function resetCrash(msg) {
+        statusEl.innerHTML = `<span style='color:#e74c3c'>${msg}</span>`;
+        truck.x = currentLevel.start.x;
+        truck.y = currentLevel.start.y;
+        truck.angle = currentLevel.start.angle;
+        truck.speed = 0;
+        parkTimer = 0;
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const t = currentLevel.target;
+        ctx.strokeStyle = '#2ecc71';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 4]);
+        ctx.strokeRect(t.x, t.y, t.width, t.height);
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(46, 204, 113, 0.2)';
+        ctx.fillRect(t.x, t.y, t.width, t.height);
+        ctx.fillStyle = '#2ecc71';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText('P', t.x + t.width/2 - 6, t.y + t.height/2 + 6);
+
+        ctx.fillStyle = '#e74c3c';
+        for (let obs of currentLevel.obstacles) {
+            ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+        }
+
+        ctx.save();
+        ctx.translate(truck.x, truck.y);
+        ctx.rotate(truck.angle);
+
+        ctx.fillStyle = '#ecf0f1';
+        ctx.fillRect(-truck.width/2, -truck.height/2, truck.width * 0.68, truck.height);
+        ctx.fillStyle = '#e67e22';
+        ctx.fillRect(truck.width * 0.2, -truck.height/2 + 2, truck.width * 0.3, truck.height - 4);
+        ctx.fillStyle = '#3498db';
+        ctx.fillRect(truck.width * 0.38, -truck.height/2 + 4, 6, truck.height - 8);
+
+        ctx.restore();
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    loadLevel(0);
+    gameLoop();
+</script>
+</body>
+</html>
+
