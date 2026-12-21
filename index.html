@@ -3,11 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Yuk Mashinasi Pro - Mobile</title>
+    <title>Kamaz Parking</title>
     <link rel="manifest" href="manifest.json">
-    <style
-       
-
+    <style>
         * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
         body {
             margin: 0;
@@ -44,10 +42,7 @@
             justify-content: space-between;
             align-items: center;
         }
-        .btn-group {
-            display: flex;
-            gap: 15px;
-        }
+        .btn-group { display: flex; gap: 15px; }
         .ctrl-btn {
             width: 68px;
             height: 68px;
@@ -61,18 +56,12 @@
             align-items: center;
             justify-content: center;
             touch-action: manipulation;
-            cursor: pointer;
         }
         .ctrl-btn:active, .ctrl-btn.active {
             background: rgba(46, 204, 113, 0.5);
             transform: scale(0.95);
         }
-        .pedal {
-            width: 62px;
-            height: 85px;
-            border-radius: 12px;
-            font-size: 14px;
-        }
+        .pedal { width: 62px; height: 85px; border-radius: 12px; font-size: 14px; }
         .pedal.gas { border-color: #2ecc71; }
         .pedal.rev { border-color: #e74c3c; }
     </style>
@@ -143,19 +132,6 @@
 
     let currentLevel = levels[0];
     const input = { up: false, down: false, left: false, right: false };
-
-    window.addEventListener('keydown', (e) => {
-        if (e.code === 'KeyW' || e.code === 'ArrowUp') input.up = true;
-        if (e.code === 'KeyS' || e.code === 'ArrowDown') input.down = true;
-        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
-        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
-    });
-    window.addEventListener('keyup', (e) => {
-        if (e.code === 'KeyW' || e.code === 'ArrowUp') input.up = false;
-        if (e.code === 'KeyS' || e.code === 'ArrowDown') input.down = false;
-        if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
-        if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
-    });
 
     function bindTouch(id, key) {
         const el = document.getElementById(id);
@@ -292,4 +268,3 @@
 </script>
 </body>
 </html>
-
